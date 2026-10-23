@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+
+. "$HOME"/repos/.venvs/jjmc89-bot-scripts/bin/activate
+
+QUERY=$(cat <<EOF
+select
+  6,
+  file_name
+from
+  file
+  left join filetypes ft on file.file_type = ft.ft_id
+  left join page p on file.file_name = p.page_title
+where
+  ft_media_type = 'DRAWING'
+  and ft_major_mime = 'image'
+  and ft_minor_mime = 'svg+xml'
+  and page_namespace = 6
+  and page_is_redirect = 0
+  and not exists (
+    select
+      1
+    from
+      templatelinks tl
+      left join linktarget lt on tl.tl_target_id = lt.lt_id
+    where
+      p.page_id = tl.tl_from
+      and tl.tl_from_namespace = 6
+      and lt.lt_namespace = 10
+      and lt.lt_title in ('Valid_SVG', 'Invalid_SVG')
+  )
+EOF
+)
+
+python3 "$HOME"/repos/jjmc89-bot-scripts/enwiki/svg_validator.py \
+    -always \
+    -mysqlquery:"$QUERY"
